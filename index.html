@@ -60,8 +60,6 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('prompt').
 $('reset').onclick=()=>{if(confirm('Reiniciar o jogo e apagar o progresso guardado neste dispositivo?')){localStorage.removeItem('smart-start-game');players=[];turn=0;location.reload()}};
 function setup(){for(let i=0;i<7;i++){let x=document.createElement('input');x.id='n'+i;x.placeholder='Nome do aluno '+(i+1);x.value='Aluno '+(i+1);$('names').appendChild(x)}$('setup').classList.add('show')}
 $('begin').onclick=()=>{players=Array.from({length:7},(_,i)=>({name:$('n'+i).value.trim()||'Aluno '+(i+1),pos:1,color:colors[i],completed:[],done:false}));turn=0;$('setup').classList.remove('show');draw();$('status').textContent='Jogo iniciado. Lança o dado para começar.'};
-try{let st=JSON.parse(localStorage.getItem('smart-start-game'));if(st&&st.players?.length===7){players=st.players;turn=st.turn||0;draw();$('status').textContent='Progresso recuperado neste dispositivo.'}else{draw()}}catch(e){draw();setup()}
-
 const SUPABASE_URL = 'https://hgssjprfmurakighwvbz.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qfDmNBMo44ERjj5oCNDN_Q_d2MRf_pS';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -98,5 +96,8 @@ document.getElementById('joinRoom').onclick=async()=>{
  syncStatus('Entraste na sala '+code+'. Aguarda a tua vez.');
 };
 document.getElementById('leaveRoom').onclick=()=>{if(roomChannel)sb.removeChannel(roomChannel);roomChannel=null;roomCode=null;mySlot=null;syncStatus('Saíste da sala. O jogo local continua disponível.');document.getElementById('roomCodeDisplay').textContent='';};
+
+
+try{let st=JSON.parse(localStorage.getItem('smart-start-game'));if(st&&st.players?.length===7){players=st.players;turn=st.turn||0;draw();$('status').textContent='Progresso recuperado neste dispositivo.'}else{draw()}}catch(e){draw();setup()}
 
 </script></body></html>
