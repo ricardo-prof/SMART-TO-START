@@ -10,6 +10,8 @@ on public.smart_to_start_rooms for select to anon, authenticated using (true);
 revoke insert, update, delete on public.smart_to_start_rooms from anon, authenticated;
 grant select on public.smart_to_start_rooms to anon, authenticated;
 
+drop function if exists public.smart_to_start_update_room(text,jsonb);
+
 create or replace function public.smart_to_start_create_room(p_code text, p_state jsonb)
 returns void language plpgsql security definer set search_path = public as $$
 begin
