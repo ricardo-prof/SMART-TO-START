@@ -58,3 +58,58 @@ do $$ begin
 exception when duplicate_object then null;
 end $$;
 alter table public.smart_to_start_rooms replica identity full;
+
+create or replace function public.smart_to_start_claim_player(p_code text, p_slot integer, p_name text, p_client_id text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_state jsonb; v_owner text; v_active integer;
+begin
+ if p_slot<0 or p_slot>6 then raise exception 'Jogador inválido'; end if;
+ if length(trim(coalesce(p_name,'')))<2 or length(trim(p_name))>32 then raise exception 'O nome deve ter entre 2 e 32 caracteres'; end if;
+ select state into v_state from public.smart_to_start_rooms where code=upper(p_code) for update;
+ if v_state is null then raise exception 'Sala não encontrada'; end if;
+ v_owner:=v_state->'players'->p_slot->>'clientId';
+ if v_owner is not null and v_owner<>'' and v_owner<>p_client_id then raise exception 'Este jogador já está ocupado'; end if;
+ v_state:=jsonb_set(v_state,array['players',p_slot::text,'name'],to_jsonb(trim(p_name)),true);
+ v_state:=jsonb_set(v_state,array['players',p_slot::text,'clientId'],to_jsonb(p_client_id),true);
+ select count(*) into v_active from jsonb_array_elements(v_state->'players') p where coalesce(p->>'clientId','')<>'';
+ if v_active=1 or coalesce((v_state->>'turn')::integer,-1)=-1 then v_state:=jsonb_set(v_state,'{turn}',to_jsonb(p_slot),true); end if;
+ update public.smart_to_start_rooms set state=v_state,updated_at=now() where code=upper(p_code);
+ return v_state;
+end; $$;
+
+create or replace function public.smart_to_start_rename_player(p_code text,p_slot integer,p_name text,p_client_id text)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_state jsonb; v_owner text;
+begin
+ if length(trim(coalesce(p_name,'')))<2 or length(trim(p_name))>32 then raise exception 'O nome deve ter entre 2 e 32 caracteres'; end if;
+ select state into v_state from public.smart_to_start_rooms where code=upper(p_code) for update;
+ if v_state is null then raise exception 'Sala não encontrada'; end if;
+ v_owner:=v_state->'players'->p_slot->>'clientId';
+ if v_owner is distinct from p_client_id then raise exception 'Só podes alterar o teu próprio nome'; end if;
+ v_state:=jsonb_set(v_state,array['players',p_slot::text,'name'],to_jsonb(trim(p_name)),true);
+ update public.smart_to_start_rooms set state=v_state,updated_at=now() where code=upper(p_code);
+ return v_state;
+end; $$;
+
+create or replace function public.smart_to_start_release_player(p_code text,p_slot integer,p_client_id text)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_state jsonb; v_owner text; v_next integer;
+begin
+ select state into v_state from public.smart_to_start_rooms where code=upper(p_code) for update;
+ if v_state is null then raise exception 'Sala não encontrada'; end if;
+ v_owner:=v_state->'players'->p_slot->>'clientId';
+ if v_owner is distinct from p_client_id then raise exception 'Não podes libertar este lugar'; end if;
+ v_state:=jsonb_set(v_state,array['players',p_slot::text,'clientId'],'null'::jsonb,true);
+ if coalesce((v_state->>'turn')::integer,-1)=p_slot then
+  select (ord-1)::integer into v_next from jsonb_array_elements(v_state->'players') with ordinality as x(p,ord)
+  where coalesce(p->>'clientId','')<>'' and coalesce((p->>'done')::boolean,false)=false
+  order by case when ord-1>p_slot then 0 else 1 end,ord limit 1;
+  v_state:=jsonb_set(v_state,'{turn}',to_jsonb(coalesce(v_next,-1)),true);
+ end if;
+ update public.smart_to_start_rooms set state=v_state,updated_at=now() where code=upper(p_code);
+ return v_state;
+end; $$;
+
+grant execute on function public.smart_to_start_claim_player(text,integer,text,text) to anon,authenticated;
+grant execute on function public.smart_to_start_rename_player(text,integer,text,text) to anon,authenticated;
+grant execute on function public.smart_to_start_release_player(text,integer,text) to anon,authenticated;
