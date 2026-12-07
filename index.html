@@ -60,7 +60,7 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('prompt').
 $('reset').onclick=()=>{if(confirm('Reiniciar o jogo e apagar o progresso guardado neste dispositivo?')){localStorage.removeItem('smart-start-game');players=[];turn=0;location.reload()}};
 function setup(){for(let i=0;i<7;i++){let x=document.createElement('input');x.id='n'+i;x.placeholder='Nome do aluno '+(i+1);x.value='Aluno '+(i+1);$('names').appendChild(x)}$('setup').classList.add('show')}
 $('begin').onclick=()=>{players=Array.from({length:7},(_,i)=>({name:$('n'+i).value.trim()||'Aluno '+(i+1),pos:1,color:colors[i],completed:[],done:false}));turn=0;$('setup').classList.remove('show');draw();$('status').textContent='Jogo iniciado. Lança o dado para começar.'};
-try{let st=JSON.parse(localStorage.getItem('smart-start-game'));if(st&&st.players?.length===7){players=st.players;turn=st.turn||0;draw();$('status').textContent='Progresso recuperado neste dispositivo.'}else{draw();setup()}}catch(e){draw();setup()}
+try{let st=JSON.parse(localStorage.getItem('smart-start-game'));if(st&&st.players?.length===7){players=st.players;turn=st.turn||0;draw();$('status').textContent='Progresso recuperado neste dispositivo.'}else{draw()}}catch(e){draw();setup()}
 
 const SUPABASE_URL = 'https://hgssjprfmurakighwvbz.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qfDmNBMo44ERjj5oCNDN_Q_d2MRf_pS';
@@ -79,7 +79,7 @@ function subscribeRoom(){
  }).subscribe(status=>{if(status==='SUBSCRIBED')syncStatus('Sala '+roomCode+' · sincronização em tempo real ativa.');});
 }
 document.getElementById('createRoom').onclick=async()=>{
- if(players.length!==7){syncStatus('Preenche os nomes dos sete jogadores e começa o jogo antes de criar a sala.');return;}
+ if(players.length!==7){syncStatus('Identifica primeiro os sete jogadores na janela que vai abrir.');setup();return;}
  const code=Math.random().toString(36).slice(2,8).toUpperCase();
  const {error}=await sb.rpc('smart_to_start_create_room',{p_code:code,p_state:roomState()});
  if(error){syncStatus('Erro ao criar sala. Executa primeiro supabase-setup.sql. '+error.message);return;}
